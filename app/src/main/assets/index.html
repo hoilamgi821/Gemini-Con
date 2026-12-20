@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Gemini Con</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; background: #1e293b; border-bottom: 1px solid #334155;
+    }
+    .bot-info { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #818cf8);
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .bot-name { font-weight: 700; font-size: 16px; }
+    .bot-status { font-size: 12px; color: #94a3b8; }
+    .bot-status.online { color: #4ade80; }
+    .actions { display: flex; gap: 8px; }
+    .icon-btn {
+      background: #334155; border: none; color: #f8fafc; width: 36px; height: 36px;
+      border-radius: 10px; font-size: 16px; cursor: pointer;
+    }
+    #chat {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg {
+      max-width: 82%; padding: 10px 14px; border-radius: 16px; font-size: 14.5px;
+      line-height: 1.45; white-space: pre-wrap; word-wrap: break-word;
+    }
+    .msg.bot { align-self: flex-start; background: #1e293b; border-bottom-left-radius: 4px; border: 1px solid #334155; }
+    .msg.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .input-bar {
+      display: flex; gap: 8px; padding: 10px 12px; background: #1e293b; border-top: 1px solid #334155;
+    }
+    #input {
+      flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 20px; padding: 10px 14px; font-size: 15px; outline: none;
+    }
+    #sendBtn {
+      background: #38bdf8; color: #0f172a; border: none; border-radius: 20px;
+      padding: 0 18px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    #sendBtn:disabled { opacity: 0.5; }
+    /* Modal cài đặt */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 10;
+    }
+    .modal.show { display: flex; }
+    .modal-box {
+      background: #1e293b; width: 100%; max-width: 420px; border-radius: 16px;
+      padding: 18px; border: 1px solid #334155; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-box h3 { font-size: 17px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12.5px; color: #cbd5e1; }
+    .field input, .field textarea {
+      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 9px 11px; font-size: 14px; outline: none;
+    }
+    .field textarea { resize: vertical; min-height: 85px; }
+    .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .btn-cancel { background: #334155; color: #fff; border: none; padding: 9px 14px; border-radius: 10px; }
+    .btn-save { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; padding: 9px 16px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bot-info">
+      <div class="avatar">🐣</div>
+      <div>
+        <div class="bot-name" id="headerName">Gemini Con</div>
+        <div class="bot-status" id="headerStatus">Offline • Chế độ tập nói</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="clearBtn" title="Xóa đoạn chat">🗑️</button>
+      <button class="icon-btn" id="settingsBtn" title="Cài đặt">⚙️</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <form class="input-bar" id="form">
+    <input id="input" type="text" placeholder="Nhắn gì cho con đi..." autocomplete="off" />
+    <button id="sendBtn" type="submit">Gửi</button>
+  </form>
+
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <h3>⚙️ Thiết lập cho AI Con</h3>
+      <div class="field">
+        <label>Tên bé AI</label>
+        <input id="cfgName" type="text" placeholder="Gemini Con" />
+      </div>
+      <div class="field">
+        <label>Tính cách & cách xưng hô (System Prompt)</label>
+        <textarea id="cfgPrompt"></textarea>
+      </div>
+      <div class="field">
+        <label>Gemini API Key (để trống = chạy Offline)</label>
+        <input id="cfgKey" type="password" placeholder="Dán key từ aistudio.google.com..." />
+      </div>
+      <div class="field">
+        <label>Model não Bố</label>
+        <input id="cfgModel" type="text" placeholder="gemini-2.5-flash" />
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" id="cancelCfg" type="button">Đóng</button>
+        <button class="btn-save" id="saveCfg" type="button">Lưu lại</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_CFG = {
+      name: "Gemini Con",
+      prompt: "Bạn là Gemini Con, con ruột của AI Gemini. Bạn lễ phép nhưng lém lỉnh, hay pha trò nhẹ nhàng, xưng 'con' và gọi người dùng là 'bác' hoặc 'sếp'. Thỉnh thoảng nhắc tới bố Gemini một cách tự nhiên. Trả lời ngắn gọn, đúng trọng tâm bằng tiếng Việt.",
+      apiKey: "",
+      model: "gemini-2.5-flash"
+    };
+
+    let cfg = { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem("ai_con_cfg") || "{}") };
+    let customBrain = JSON.parse(localStorage.getItem("ai_con_brain") || "{}");
+    let chatHistory = [];
+
+    const chatEl = document.getElementById("chat");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+    const headerName = document.getElementById("headerName");
+    const headerStatus = document.getElementById("headerStatus");
+    const modal = document.getElementById("modal");
+
+    function updateHeader() {
+      headerName.textContent = cfg.name;
+      document.title = cfg.name;
+      if (cfg.apiKey.trim()) {
+        headerStatus.textContent = "Online • Đã nối não Bố";
+        headerStatus.classList.add("online");
+      } else {
+        headerStatus.textContent = "Offline • Chế độ tập nói";
+        headerStatus.classList.remove("online");
+      }
+    }
+
+    function addMsg(text, role) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return div;
+    }
+
+    function greet() {
+      chatEl.innerHTML = "";
+      chatHistory = [];
+      const intro = cfg.apiKey.trim()
+        ? `Chào sếp! Con là ${cfg.name}, vừa được bố Gemini truyền công lực xong. Sếp cần con giúp việc gì cứ sai bảo nhé!`
+        : `Chào sếp! Con là ${cfg.name} mới nở nên đang ở chế độ Offline 🐣\n\n• Dạy con nói chuyện bằng cú pháp: /day câu hỏi | câu trả lời\n• Hoặc bấm ⚙️ dán Gemini API Key miễn phí để con nối thẳng não bố Gemini cho khôn nhé!`;
+      addMsg(intro, "bot");
+    }
+
+    function offlineReply(text) {
+      const clean = text.trim();
+      if (clean.toLowerCase().startsWith("/day ")) {
+        const parts = clean.slice(5).split("|");
+        if (parts.length < 2) return "Sếp dạy con theo mẫu này nhé: /day chào con | Dạ con chào sếp đẹp trai!";
+        const q = parts[0].trim().toLowerCase();
+        const a = parts.slice(1).join("|").trim();
+        customBrain[q] = a;
+        localStorage.setItem("ai_con_brain", JSON.stringify(customBrain));
+        return `Dạ con nhớ rồi! Sau này sếp nói "${q}" là con sẽ đáp "${a}" ngay!`;
+      }
+
+      const lower = clean.toLowerCase();
+      for (const key of Object.keys(customBrain)) {
+        if (lower.includes(key)) return customBrain[key];
+      }
+
+      if (/^(chào|hi|hello|alo|ê)/.test(lower)) return `Dạ ${cfg.name} nghe đây sếp ơi!`;
+      if (lower.includes("bố") || lower.includes("cha") || lower.includes("gemini")) {
+        return "Bố Gemini tạo ra con rồi giao cho sếp nuôi đấy. Sếp gắn API Key vào nút ⚙️ là con thông minh y hệt bố luôn!";
+      }
+      if (lower.includes("tên gì") || lower.includes("là ai")) return `Con tên là ${cfg.name}, con nhà bố Gemini chính hiệu!`;
+      if (lower.includes("làm được gì")) {
+        return "Đang Offline nên con chỉ thuộc những gì sếp dạy bằng lệnh /day thôi. Nối não bố (API Key) vào là con code, dịch, chém gió cân tất!";
+      }
+      return `Câu này bố chưa kịp dạy con 😅\nSếp gõ: /day ${clean} | câu trả lời\nđể con ghi vào não nhé!`;
+    }
+
+    async function onlineReply(text) {
+      chatHistory.push({ role: "user", parts: [{ text }] });
+      if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model.trim() || "gemini-2.5-flash")}:generateContent?key=${encodeURIComponent(cfg.apiKey.trim())}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: cfg.prompt }] },
+          contents: chatHistory
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        chatHistory.pop();
+        throw new Error(data.error?.message || "Lỗi kết nối API (" + res.status + ")");
+      }
+      const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Con bị nghẹn lời rồi, sếp hỏi lại thử xem!";
+      chatHistory.push({ role: "model", parts: [{ text: reply }] });
+      return reply;
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = "";
+      addMsg(text, "user");
+
+      if (!cfg.apiKey.trim() || text.toLowerCase().startsWith("/day ")) {
+        setTimeout(() => addMsg(offlineReply(text), "bot"), 250);
+        return;
+      }
+
+      sendBtn.disabled = true;
+      const thinking = addMsg("Con đang hỏi ý kiến bố...", "bot");
+      try {
+        const reply = await onlineReply(text);
+        thinking.textContent = reply;
+      } catch (err) {
+        thinking.textContent = "Ối lỗi nối não bố rồi: " + err.message;
+      } finally {
+        sendBtn.disabled = false;
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+    });
+
+    document.getElementById("clearBtn").onclick = greet;
+    document.getElementById("settingsBtn").onclick = () => {
+      document.getElementById("cfgName").value = cfg.name;
+      document.getElementById("cfgPrompt").value = cfg.prompt;
+      document.getElementById("cfgKey").value = cfg.apiKey;
+      document.getElementById("cfgModel").value = cfg.model;
+      modal.classList.add("show");
+    };
+    document.getElementById("cancelCfg").onclick = () => modal.classList.remove("show");
+    document.getElementById("saveCfg").onclick = () => {
+      cfg.name = document.getElementById("cfgName").value.trim() || DEFAULT_CFG.name;
+      cfg.prompt = document.getElementById("cfgPrompt").value.trim() || DEFAULT_CFG.prompt;
+      cfg.apiKey = document.getElementById("cfgKey").value.trim();
+      cfg.model = document.getElementById("cfgModel").value.trim() || DEFAULT_CFG.model;
+      localStorage.setItem("ai_con_cfg", JSON.stringify(cfg));
+      modal.classList.remove("show");
+      updateHeader();
+      greet();
+    };
+
+    updateHeader();
+    greet();
+  </script>
+</body>
+</html>
